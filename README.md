@@ -36,105 +36,25 @@ This tool addresses the problem by:
 
 ## Architecture
 
-```
-+------------------+     +-------------------+     +------------------+
-|                  |     |                   |     |                  |
-|  Security Tools  +---->+  FastAPI Service   +---->+   PostgreSQL     |
-|  (SAST/DAST/SCA) |     |  (Triage Engine)  |     |   (Persistence)  |
-|                  |     |                   |     |                  |
-+------------------+     +--------+----------+     +------------------+
-                                  |
-                         +--------+----------+
-                         |                   |
-                         |  NLP Pipeline     |
-                         |  - Embedding      |
-                         |  - Clustering     |
-                         |  - Classification |
-                         |  - Playbook Map   |
-                         |                   |
-                         +-------------------+
-```
+The system ingests raw security alerts from SAST, DAST, and SCA tools through a FastAPI service, processes them through an NLP pipeline (embedding, clustering, OWASP classification), and persists results to PostgreSQL. Analysts query clusters and remediation playbooks through the same API.
 
-### Component Diagram
+![System Architecture](public_content/architecture.png)
 
-```
-                          +-------------------------------+
-                          |         FastAPI App            |
-                          |-------------------------------|
-                          |                               |
-                          |  /api/v1/alerts/ingest        |
-                          |  /api/v1/clusters             |
-                          |  /api/v1/playbooks            |
-                          |  /api/v1/metrics/dashboard    |
-                          |                               |
-                          +-------+----------+------------+
-                                  |          |
-                    +-------------+          +-------------+
-                    |                                      |
-          +---------v-----------+             +------------v-----------+
-          |   Triage Service    |             |   Metrics Service      |
-          |---------------------|             |------------------------|
-          | - Orchestrates      |             | - Severity distrib.    |
-          |   ingest pipeline   |             | - False positive rate  |
-          | - Batch processing  |             | - Reduction ratio      |
-          |                     |             | - Historical trends    |
-          +---------+-----------+             +------------+-----------+
-                    |                                      |
-          +---------v-----------+                          |
-          |    NLP Engine       |                          |
-          |---------------------|                          |
-          | embedder.py         |                          |
-          |   sentence-         |                          |
-          |   transformers      |                          |
-          | clustering.py       |                          |
-          |   agglomerative     |                          |
-          |   + silhouette      |                          |
-          | classifier.py       |                          |
-          |   severity +        |                          |
-          |   OWASP mapping     |                          |
-          | playbooks.py        |                          |
-          |   remediation       |                          |
-          |   lookup            |                          |
-          +---------------------+                          |
-                    |                                      |
-          +---------v--------------------------------------v-----------+
-          |                      PostgreSQL                            |
-          |------------------------------------------------------------|
-          | alerts | alert_clusters | remediation_playbooks | triage_runs |
-          +------------------------------------------------------------+
-```
+### Entity Relationship
+
+The core data model maps many alerts to one cluster, with each cluster linked to an OWASP category and its corresponding remediation playbook.
+
+![Entity Relationship Diagram](public_content/entity_relationship.png)
 
 ### Processing Pipeline
 
-```
-  Raw Alert Text
-       |
-       v
-  +----+----+
-  | Embed   |  sentence-transformers (all-MiniLM-L6-v2, 384-dim)
-  +---------+
-       |
-       v
-  +----+--------+
-  | Cluster     |  Agglomerative clustering, cosine distance
-  +-------------+  Configurable threshold (default 0.35)
-       |
-       v
-  +----+--------+
-  | Classify    |  Severity: keyword matching + confidence scoring
-  +-------------+  OWASP: cosine similarity to category descriptions
-       |
-       v
-  +----+--------+
-  | Map to      |  Lookup structured remediation steps
-  | Playbook    |  for the dominant OWASP category
-  +-------------+
-       |
-       v
-  +----+--------+
-  | Persist     |  Alerts, clusters, run metadata -> PostgreSQL
-  +-------------+
-```
+The triage pipeline executes in a single pass per ingestion batch:
+
+1. **Embed** -- Encode raw alert text into 384-dimensional vectors using sentence-transformers (all-MiniLM-L6-v2).
+2. **Cluster** -- Group similar embeddings via agglomerative clustering with cosine distance. Threshold is configurable (default 0.35).
+3. **Classify** -- Assign severity (keyword matching + confidence scoring) and OWASP category (cosine similarity to category description embeddings).
+4. **Map to Playbook** -- Look up structured remediation steps for the dominant OWASP category in each cluster.
+5. **Persist** -- Write alerts, clusters, and run metadata to PostgreSQL.
 
 ---
 
