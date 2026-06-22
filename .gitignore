@@ -27,6 +27,21 @@ dist/
 model_cache/
 embeddings_cache/
 
+# smoke test / debug dumps
+smoke_output*.json
+scripts/smoke_test_output.json
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# JetBrains IDE
+*.iml
+
+# Temp files
+tmp/
+*.tmp
+
 *.log
 logs/
 
