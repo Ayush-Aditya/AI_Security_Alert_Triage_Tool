@@ -15,6 +15,16 @@ class Settings(BaseSettings):
     api_host: str = "0.0.0.0"
     api_port: int = 8000
 
+    # Maximum alerts accepted in a single /alerts/ingest call. Bounded to
+    # protect the embedder against accidental or hostile oversize payloads.
+    max_ingest_batch: int = 5000
+
+    # CORS. Browsers reject allow_credentials=True combined with
+    # allow_origins=["*"], so we default to no credentials and a wildcard
+    # origin suitable for local development. Tighten both in production.
+    cors_allow_origins: list[str] = ["*"]
+    cors_allow_credentials: bool = False
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

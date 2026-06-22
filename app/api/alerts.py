@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
+from app.config import get_settings
 from app.db.session import get_db
 from app.models.orm import Alert
 from app.models.schemas import AlertOut, AlertBatchIn
@@ -18,12 +19,19 @@ async def ingest_alerts(
     if not payload.alerts:
         raise HTTPException(status_code=400, detail="empty alert list")
 
+    max_batch = get_settings().max_ingest_batch
+    if len(payload.alerts) > max_batch:
+        raise HTTPException(
+            status_code=413,
+            detail=f"batch size {len(payload.alerts)} exceeds limit of {max_batch}",
+        )
+
     raw = [a.model_dump() for a in payload.alerts]
     result = await run_triage_pipeline(raw, db)
     return result
 
 
-@router.get("", response_model=list[AlertOut])
+@router.get("")
 async def list_alerts(
     severity: str = Query(None),
     owasp_category: str = Query(None),
@@ -32,18 +40,32 @@ async def list_alerts(
     offset: int = Query(0),
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = select(Alert).order_by(Alert.created_at.desc())
-
+    filters = []
     if severity:
-        stmt = stmt.where(Alert.severity == severity.lower())
+        filters.append(Alert.severity == severity.lower())
     if owasp_category:
-        stmt = stmt.where(Alert.owasp_category == owasp_category)
+        filters.append(Alert.owasp_category == owasp_category)
     if cluster_id:
-        stmt = stmt.where(Alert.cluster_id == cluster_id)
+        filters.append(Alert.cluster_id == cluster_id)
 
+    count_stmt = select(func.count(Alert.id))
+    for f in filters:
+        count_stmt = count_stmt.where(f)
+    total = (await db.execute(count_stmt)).scalar() or 0
+
+    stmt = select(Alert).order_by(Alert.created_at.desc())
+    for f in filters:
+        stmt = stmt.where(f)
     stmt = stmt.offset(offset).limit(limit)
     rows = (await db.execute(stmt)).scalars().all()
-    return rows
+
+    return {
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "next_offset": offset + limit if offset + limit < total else None,
+        "items": [AlertOut.model_validate(r) for r in rows],
+    }
 
 
 @router.patch("/{alert_id}/false-positive")
