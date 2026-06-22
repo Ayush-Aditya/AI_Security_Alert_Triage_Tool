@@ -20,7 +20,16 @@ RUN apt-get update && \
 COPY --from=base /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
 COPY --from=base /usr/local/bin /usr/local/bin
 
-COPY . .
+# Run as a non-root user. The sentence-transformer model cache lives under
+# the user's home so the docker-compose volume mount must target the same
+# path (see docker-compose.yml).
+RUN useradd --create-home --shell /bin/bash app && \
+    mkdir -p /home/app/.cache && \
+    chown -R app:app /home/app /app
+
+COPY --chown=app:app . .
+
+USER app
 
 EXPOSE 8000
 
