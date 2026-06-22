@@ -1,5 +1,5 @@
 import logging
-from sqlalchemy import select, func, case
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.orm import Alert, AlertCluster, TriageRun
 
@@ -20,28 +20,27 @@ ALERT_CATEGORIES = [
 
 
 async def get_severity_distribution(session: AsyncSession) -> list[dict]:
-    results = []
-    for cat in ALERT_CATEGORIES:
-        stmt = (
-            select(
-                func.count(case((Alert.severity == "critical", 1))).label("critical"),
-                func.count(case((Alert.severity == "high", 1))).label("high"),
-                func.count(case((Alert.severity == "medium", 1))).label("medium"),
-                func.count(case((Alert.severity == "low", 1))).label("low"),
-                func.count(case((Alert.severity == "info", 1))).label("info"),
-            )
-            .where(Alert.owasp_category == cat)
+    # One grouped query instead of N round-trips per category.
+    stmt = (
+        select(
+            Alert.owasp_category,
+            Alert.severity,
+            func.count(Alert.id),
         )
-        row = (await session.execute(stmt)).one()
-        results.append({
-            "category": cat,
-            "critical": row.critical,
-            "high": row.high,
-            "medium": row.medium,
-            "low": row.low,
-            "info": row.info,
-        })
-    return results
+        .group_by(Alert.owasp_category, Alert.severity)
+    )
+    rows = (await session.execute(stmt)).all()
+
+    buckets = {cat: {"category": cat, "critical": 0, "high": 0,
+                     "medium": 0, "low": 0, "info": 0}
+               for cat in ALERT_CATEGORIES}
+
+    for category, severity, count in rows:
+        if category not in buckets or severity not in buckets[category]:
+            continue
+        buckets[category][severity] = count
+
+    return [buckets[cat] for cat in ALERT_CATEGORIES]
 
 
 async def get_false_positive_rate(session: AsyncSession) -> dict:
