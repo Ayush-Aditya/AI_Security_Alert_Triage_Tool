@@ -52,6 +52,13 @@ def main():
         centroids = find_centroid_indices(embeddings, labels)
         owasp_results = classify_owasp_batch(embeddings)
 
+        # Detach alerts from existing clusters before deletion. The
+        # alerts.cluster_id FK has no ON DELETE rule, so deleting clusters
+        # while alerts still reference them raises a foreign-key violation.
+        for alert in alerts:
+            alert.cluster_id = None
+        session.flush()
+
         session.query(AlertCluster).delete()
         session.flush()
 
