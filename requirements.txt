@@ -8,7 +8,6 @@ psycopg2-binary==2.9.9
 alembic==1.13.1
 sentence-transformers==3.0.1
 scikit-learn==1.5.0
-hdbscan==0.8.38.post1
 numpy==1.26.4
 scipy==1.13.1
 python-dotenv==1.0.1
