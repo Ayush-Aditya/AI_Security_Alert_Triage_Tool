@@ -1,0 +1,260 @@
+{
+  "clustering_benchmarks": {
+    "Exact CWE-ID Dedup": {
+      "n_clusters": 39,
+      "alert_reduction_pct": 98.05,
+      "silhouette": 0.2379,
+      "davies_bouldin": 2.2878,
+      "ari": 0.1877,
+      "nmi": 0.7771,
+      "latency_ms_per_alert": 0.0003
+    },
+    "TF-IDF + K-Means": {
+      "n_clusters": 306,
+      "alert_reduction_pct": 84.7,
+      "silhouette": 0.4733,
+      "davies_bouldin": 1.2334,
+      "ari": 0.2572,
+      "nmi": 0.8093,
+      "latency_ms_per_alert": 1.3506
+    },
+    "MiniLM + Agglomerative (Proposed)": {
+      "n_clusters": 270,
+      "alert_reduction_pct": 86.5,
+      "silhouette": 0.4515,
+      "davies_bouldin": 1.1415,
+      "ari": 0.2335,
+      "nmi": 0.7954,
+      "latency_ms_per_alert": 0.1998
+    }
+  },
+  "classification_benchmarks": {
+    "Keyword/Regex": {
+      "accuracy": 76.0,
+      "macro_precision": 79.43,
+      "macro_recall": 71.19,
+      "macro_f1": 72.06,
+      "top3_hit_rate": null
+    },
+    "TF-IDF + Log. Regression": {
+      "accuracy": 100.0,
+      "macro_precision": 100.0,
+      "macro_recall": 100.0,
+      "macro_f1": 100.0,
+      "top3_hit_rate": 100.0
+    },
+    "TF-IDF + Linear SVM": {
+      "accuracy": 100.0,
+      "macro_precision": 100.0,
+      "macro_recall": 100.0,
+      "macro_f1": 100.0,
+      "top3_hit_rate": 100.0
+    },
+    "TF-IDF + Gradient Boosting": {
+      "accuracy": 100.0,
+      "macro_precision": 100.0,
+      "macro_recall": 100.0,
+      "macro_f1": 100.0,
+      "top3_hit_rate": 100.0
+    },
+    "MiniLM Semantic (Proposed)": {
+      "accuracy": 69.0,
+      "macro_precision": 70.17,
+      "macro_recall": 68.98,
+      "macro_f1": 67.04,
+      "top3_hit_rate": 89.0
+    }
+  },
+  "ablation_study": {
+    "Title Only": {
+      "accuracy": 62.4,
+      "macro_f1": 59.94
+    },
+    "Full Raw Text": {
+      "accuracy": 67.3,
+      "macro_f1": 64.9
+    },
+    "Structured Template (Proposed)": {
+      "accuracy": 64.9,
+      "macro_f1": 63.02
+    }
+  },
+  "threshold_sweep": [
+    {
+      "threshold": 0.05,
+      "similarity": 0.95,
+      "n_clusters": 1367,
+      "reduction_pct": 31.65,
+      "silhouette": 0.4605,
+      "ari": 0.2775
+    },
+    {
+      "threshold": 0.1,
+      "similarity": 0.9,
+      "n_clusters": 1227,
+      "reduction_pct": 38.65,
+      "silhouette": 0.4849,
+      "ari": 0.2963
+    },
+    {
+      "threshold": 0.15,
+      "similarity": 0.85,
+      "n_clusters": 937,
+      "reduction_pct": 53.15,
+      "silhouette": 0.5106,
+      "ari": 0.328
+    },
+    {
+      "threshold": 0.2,
+      "similarity": 0.8,
+      "n_clusters": 699,
+      "reduction_pct": 65.05,
+      "silhouette": 0.4998,
+      "ari": 0.3138
+    },
+    {
+      "threshold": 0.25,
+      "similarity": 0.75,
+      "n_clusters": 518,
+      "reduction_pct": 74.1,
+      "silhouette": 0.475,
+      "ari": 0.2855
+    },
+    {
+      "threshold": 0.3,
+      "similarity": 0.7,
+      "n_clusters": 378,
+      "reduction_pct": 81.1,
+      "silhouette": 0.4687,
+      "ari": 0.2622
+    },
+    {
+      "threshold": 0.35,
+      "similarity": 0.65,
+      "n_clusters": 270,
+      "reduction_pct": 86.5,
+      "silhouette": 0.4515,
+      "ari": 0.2335
+    },
+    {
+      "threshold": 0.4,
+      "similarity": 0.6,
+      "n_clusters": 192,
+      "reduction_pct": 90.4,
+      "silhouette": 0.4486,
+      "ari": 0.2118
+    },
+    {
+      "threshold": 0.45,
+      "similarity": 0.55,
+      "n_clusters": 144,
+      "reduction_pct": 92.8,
+      "silhouette": 0.4378,
+      "ari": 0.2035
+    },
+    {
+      "threshold": 0.5,
+      "similarity": 0.5,
+      "n_clusters": 115,
+      "reduction_pct": 94.25,
+      "silhouette": 0.4221,
+      "ari": 0.1903
+    },
+    {
+      "threshold": 0.55,
+      "similarity": 0.45,
+      "n_clusters": 89,
+      "reduction_pct": 95.55,
+      "silhouette": 0.3811,
+      "ari": 0.1778
+    },
+    {
+      "threshold": 0.6,
+      "similarity": 0.4,
+      "n_clusters": 69,
+      "reduction_pct": 96.55,
+      "silhouette": 0.3439,
+      "ari": 0.1551
+    },
+    {
+      "threshold": 0.65,
+      "similarity": 0.35,
+      "n_clusters": 49,
+      "reduction_pct": 97.55,
+      "silhouette": 0.2821,
+      "ari": 0.125
+    },
+    {
+      "threshold": 0.7,
+      "similarity": 0.3,
+      "n_clusters": 29,
+      "reduction_pct": 98.55,
+      "silhouette": 0.1989,
+      "ari": 0.091
+    },
+    {
+      "threshold": 0.75,
+      "similarity": 0.25,
+      "n_clusters": 17,
+      "reduction_pct": 99.15,
+      "silhouette": 0.1437,
+      "ari": 0.0431
+    },
+    {
+      "threshold": 0.8,
+      "similarity": 0.2,
+      "n_clusters": 7,
+      "reduction_pct": 99.65,
+      "silhouette": 0.0908,
+      "ari": 0.0147
+    },
+    {
+      "threshold": 0.85,
+      "similarity": 0.15,
+      "n_clusters": 3,
+      "reduction_pct": 99.85,
+      "silhouette": 0.0711,
+      "ari": 0.0006
+    }
+  ],
+  "throughput_benchmarks": [
+    {
+      "batch_size": 10,
+      "latency_ms": 54.0,
+      "throughput_alerts_per_sec": 185.1,
+      "ms_per_alert": 5.4
+    },
+    {
+      "batch_size": 50,
+      "latency_ms": 226.8,
+      "throughput_alerts_per_sec": 220.5,
+      "ms_per_alert": 4.54
+    },
+    {
+      "batch_size": 100,
+      "latency_ms": 439.9,
+      "throughput_alerts_per_sec": 227.3,
+      "ms_per_alert": 4.4
+    },
+    {
+      "batch_size": 250,
+      "latency_ms": 1008.4,
+      "throughput_alerts_per_sec": 247.9,
+      "ms_per_alert": 4.03
+    },
+    {
+      "batch_size": 500,
+      "latency_ms": 2016.2,
+      "throughput_alerts_per_sec": 248.0,
+      "ms_per_alert": 4.03
+    },
+    {
+      "batch_size": 1000,
+      "latency_ms": 4180.5,
+      "throughput_alerts_per_sec": 239.2,
+      "ms_per_alert": 4.18
+    }
+  ],
+  "embedding_time_seconds": 15.753,
+  "total_alerts": 2000
+}

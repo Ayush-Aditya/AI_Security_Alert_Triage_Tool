@@ -51,3 +51,8 @@ htmlcov/
 .mypy_cache/
 
 docker-volumes/
+
+# Supplied reference material and generated report documents
+/ProjectContent/
+/AI_Security_Alert_Triage_Report*.docx
+~$*.docx

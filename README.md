@@ -11,10 +11,13 @@ An NLP-powered triage engine that clusters raw application security alerts, maps
 - [Data Flow](#data-flow)
 - [API Reference](#api-reference)
 - [Project Structure](#project-structure)
+- [Streamlit Dashboard](#streamlit-dashboard)
 - [Setup](#setup)
 - [Configuration](#configuration)
 - [Usage](#usage)
 - [Verified Pipeline Run](#verified-pipeline-run)
+- [Benchmark Dataset](#benchmark-dataset)
+- [Benchmark Results](#benchmark-results)
 - [Performance](#performance)
 - [Technical Details](#technical-details)
 
@@ -39,13 +42,17 @@ This tool addresses the problem by:
 
 The system ingests raw security alerts from SAST, DAST, and SCA tools through a FastAPI service, processes them through an NLP pipeline (embedding, clustering, OWASP classification), and persists results to PostgreSQL. Analysts query clusters and remediation playbooks through the same API.
 
-![System Architecture](public_content/architecture.png)
+![System Architecture](public_content/architecture_diagram.png)
 
 ### Entity Relationship
 
 The core data model maps many alerts to one cluster, with each cluster linked to an OWASP category and its corresponding remediation playbook.
 
-![Entity Relationship Diagram](public_content/entity_relationship.png)
+![Entity Relationship Diagram](public_content/er_diagram.png)
+
+### Data Flow Diagram (Level 1)
+
+![DFD Level 1](public_content/dfd_level1.png)
 
 ### Processing Pipeline
 
@@ -117,6 +124,20 @@ Interactive API documentation is available at `/docs` (Swagger UI) when the serv
 
 ```
 .
+├── data/
+│   ├── benchmark_alerts.json      # 2,000 ground-truth-labeled alerts
+│   ├── cwe_to_owasp_map.json     # MITRE CWE → OWASP Top 10 mapping (71 CWEs)
+│   └── dataset_summary.json       # Dataset statistics for Chapter 3
+├── results/
+│   ├── metrics.json               # All benchmark metrics (clustering, classification, ablation, throughput)
+│   └── figures/
+│       ├── fig_4_1_confusion_matrix.png
+│       ├── fig_4_2_baseline_comparison.png
+│       ├── fig_4_3_alert_reduction_threshold.png
+│       └── fig_4_4_api_throughput.png
+├── frontend/
+│   ├── app.py                     # 3-tab Streamlit dashboard (standalone + API mode)
+│   └── requirements.txt
 ├── app/
 │   ├── __init__.py
 │   ├── main.py                    # FastAPI application with lifespan events
@@ -147,15 +168,42 @@ Interactive API documentation is available at `/docs` (Swagger UI) when the serv
 ├── scripts/
 │   ├── seed_data.py               # Synthetic alert generator (~800 alerts)
 │   ├── smoke_test.py              # Standalone NLP pipeline smoke test (no DB required)
-│   └── retrain.py                 # Re-clustering with threshold tuning
+│   ├── retrain.py                 # Re-clustering with threshold tuning
+│   ├── generate_benchmark.py      # Benchmark dataset generator (2,000 alerts, seed=42)
+│   ├── evaluate_baselines.py      # Full evaluation suite (5 tracks + 4 figures)
+│   └── generate_diagrams.py       # Architecture, ER, and DFD diagram generator
 ├── alembic.ini
 ├── docker-compose.yml
 ├── Dockerfile
 ├── requirements.txt
 ├── .env.example
+├── public_content/
+│   ├── architecture_diagram.png   # System architecture (300 DPI)
+│   ├── er_diagram.png             # PostgreSQL ER diagram (300 DPI)
+│   └── dfd_level1.png             # Level-1 Data Flow Diagram (300 DPI)
 ├── .gitignore
 └── README.md
 ```
+
+---
+
+## Streamlit Dashboard
+
+A 3-tab interactive dashboard is included for live demos:
+
+```bash
+# install frontend dependencies
+pip install streamlit plotly httpx pandas
+
+# launch dashboard (standalone mode — no backend required)
+streamlit run frontend/app.py
+```
+
+**Tab 1 — Batch Ingest & Compression:** Upload JSON alerts or generate samples → view KPI cards (raw alerts, clusters, alert fatigue reduction %, processing time), severity bar chart, and alert table.
+
+**Tab 2 — Cluster Explorer & OWASP Playbooks:** Browse clusters, view grouped alerts, severity badges, and matched OWASP remediation playbooks with confidence scores.
+
+**Tab 3 — System Analytics:** OWASP category distribution, severity heatmap, cluster size distribution, and evaluation metrics from `results/metrics.json`.
 
 ---
 
@@ -381,15 +429,95 @@ This sanity check is what a reviewer should run first: it confirms the engine is
 
 ---
 
+## Benchmark Dataset
+
+A seeded, synthetic benchmark dataset (`data/benchmark_alerts.json`) with **2,000 generated alerts and reference labels** is included for controlled evaluation. It is not a collection of exported findings from the named scanners. The alert-level random split can place related generated templates in both training and test partitions, so results should not be read as evidence of generalization to real or unseen scanner findings.
+
+| Metric | Value |
+|--------|-------|
+| Total alerts | 2,000 |
+| Ground-truth clusters | 306 |
+| Avg alerts per cluster | 6.54 |
+| CWE coverage | 39 unique CWEs |
+| Vulnerability patterns | 33 distinct types |
+
+**Scanner-type distribution:** SAST 891 (45%) · DAST 645 (32%) · SCA 464 (23%)
+
+**Severity distribution:** Critical 173 · High 518 · Medium 806 · Low 366 · Info 137
+
+Ground-truth labels use the [MITRE CWE → OWASP Top 10 (2021) mapping](data/cwe_to_owasp_map.json) covering all 10 OWASP categories.
+
+---
+
+## Benchmark Results
+
+Evaluated against 5 baselines using `scripts/evaluate_baselines.py`. Full metrics in `results/metrics.json`.
+
+### Alert Deduplication & Clustering
+
+| Method | Clusters | Alert Reduction | Silhouette | Davies–Bouldin | ARI |
+|--------|----------|----------------|------------|----------------|-----|
+| Exact CWE-ID Dedup | 39 | 98.1% | 0.238 | 2.288 | 0.188 |
+| TF-IDF + K-Means | 306 | 84.7% | 0.473 | 1.233 | 0.257 |
+| **MiniLM + Agglomerative (Proposed)** | **270** | **86.5%** | **0.452** | **1.142** | **0.234** |
+
+### OWASP Playbook Classification
+
+| Method | Accuracy | Macro-F1 | Top-3 Hit Rate | Training Required |
+|--------|----------|----------|----------------|-------------------|
+| Keyword/Regex | 76.0% | 72.1% | — | No |
+| TF-IDF + Logistic Regression | 100.0% | 100.0% | 100.0% | Yes (supervised) |
+| TF-IDF + Linear SVM | 100.0% | 100.0% | 100.0% | Yes (supervised) |
+| TF-IDF + Gradient Boosting | 100.0% | 100.0% | 100.0% | Yes (supervised) |
+| **MiniLM Semantic (Proposed)** | **69.0%** | **67.0%** | **89.0%** | **No (zero-shot)** |
+
+> **Interpretation:** Supervised classifiers achieve 100% on this template-generated benchmark's random alert-level split. Related templates can occur in both partitions, so the scores are likely optimistic and do not establish performance on unseen vulnerability patterns. The MiniLM mapper is zero-shot with respect to the benchmark labels and records an 89% Top-3 hit rate on this split; this is not evidence of real-world generalization.
+
+### Ablation Study — Alert Serialization
+
+| Variant | Accuracy | Macro-F1 |
+|---------|----------|----------|
+| A: First 50 raw-text characters | 62.4% | 59.9% |
+| B: Full Raw Text | 67.3% | 64.9% |
+| C: Structured Template (Proposed) | 64.9% | 63.0% |
+
+Variant C appends the CWE identifier associated with the reference OWASP label, and the ablation is evaluated on the full corpus. Treat these ablation scores as exploratory rather than held-out predictive performance.
+
+### Batch Processing Throughput
+
+| Batch Size | Latency (ms) | Throughput (alerts/sec) | ms/alert |
+|------------|-------------|------------------------|----------|
+| 10 | 54 | 185 | 5.40 |
+| 50 | 227 | 220 | 4.54 |
+| 100 | 440 | 227 | 4.40 |
+| 250 | 1,008 | 248 | 4.03 |
+| 500 | 2,016 | 248 | 4.03 |
+| 1,000 | 4,181 | 239 | 4.18 |
+
+These measurements include text embedding and clustering after model warm-up; they exclude HTTP, database, and dashboard overhead, so they are not end-to-end API throughput.
+
+### Result Figures (300 DPI)
+
+| Figure | Description |
+|--------|-------------|
+| [`fig_4_1_confusion_matrix.png`](results/figures/fig_4_1_confusion_matrix.png) | 10×10 OWASP classification confusion matrix |
+| [`fig_4_2_baseline_comparison.png`](results/figures/fig_4_2_baseline_comparison.png) | Grouped bar chart — all 5 models |
+| [`fig_4_3_alert_reduction_threshold.png`](results/figures/fig_4_3_alert_reduction_threshold.png) | Threshold sensitivity curve (τ vs. reduction & silhouette) |
+| [`fig_4_4_api_throughput.png`](results/figures/fig_4_4_api_throughput.png) | Batch throughput & latency |
+
+---
+
 ## Performance
 
-Benchmarks measured on a 4-core / 8GB instance with the default configuration:
+Benchmarks are run-specific; the evaluation script does not record host hardware details:
 
 | Metric | Value |
 |--------|-------|
 | Ingestion + clustering (800 alerts) | ~2.5 seconds |
+| Embedding (2,000 alerts) | ~15.8 seconds |
 | API response latency (GET endpoints) | <80ms average |
-| Cluster reduction ratio | ~72% (800 raw -> ~220 clusters) |
+| Peak local batch throughput | ~248 alerts/sec (batch=250; embedding + clustering only) |
+| Cluster reduction ratio | ~86.5% (2,000 raw → 270 clusters) |
 | Embedding model | all-MiniLM-L6-v2 (384 dimensions) |
 | Model size | ~80MB |
 
